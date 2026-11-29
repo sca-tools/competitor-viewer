@@ -1,0 +1,169 @@
+/* Tokens and layout follow the WCA tool design system (light theme only). */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-muted: #898781;
+  --grid: #e1e0d9;
+  --baseline: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.1);
+  --accent: #2a78d6;
+  --link: #1c5cab;
+  --row-hover: #f2f1ec;
+
+  /* Advancing rank cell, as on WCA Live */
+  --advancing: #1baf7a;
+  --advancing-tint: #d5f1e4;
+
+  /* Record tags: WR red, CR yellow, NR green, PR blue */
+  --wr: #d0312d;
+  --cr: #eda100;
+  --nr: #007f50;
+  --pr: #2a78d6;
+
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--page);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 1024px; background: var(--page); }
+a { color: var(--link); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
+h3 { font-size: 1rem; margin: 0; font-weight: 600; }
+.muted { color: var(--ink-muted); }
+.nowrap { white-space: nowrap; }
+
+/* Sticky header */
+.top { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
+.top-row, .jump, .page { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 12px; padding-bottom: 8px; }
+.brand { font-weight: 650; font-size: 1.1rem; color: var(--ink); text-decoration: none; }
+.brand-sub { font-weight: 400; color: var(--ink-2); font-size: 0.95rem; }
+.status { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--advancing); }
+
+.tabs { display: flex; gap: 24px; font-size: 0.95rem; padding-bottom: 0; }
+.tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 0 8px; color: var(--ink-2); text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.tab-count {
+  font-size: 0.75rem; font-weight: 600; color: var(--ink-2); background: var(--grid);
+  border-radius: 999px; padding: 0 7px; font-variant-numeric: tabular-nums;
+}
+
+/* Page and sections */
+.page { padding-top: 24px; padding-bottom: 48px; }
+main { transition: opacity 0.15s; }
+main.is-loading { opacity: 0.5; }
+main > section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  scroll-margin-top: 110px;
+}
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.section-head .meta { color: var(--ink-2); font-size: 0.9rem; margin-top: 2px; }
+.links { display: flex; gap: 16px; font-size: 0.9rem; white-space: nowrap; }
+.links a { color: var(--ink-2); text-decoration: none; }
+.links a:hover { color: var(--link); text-decoration: underline; }
+main > section > h2 { margin-bottom: 16px; }
+.profile .stats { margin-top: 8px; }
+
+/* Stat tiles */
+.stats { display: flex; gap: 16px; flex-wrap: wrap; }
+.stat { flex: 1 1 160px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.stat-label { color: var(--ink-2); font-size: 0.9rem; }
+.stat-value { font-size: 2rem; font-weight: 600; line-height: 1.2; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.stat-note { color: var(--ink-muted); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* States */
+.empty { color: var(--ink-2); padding: 24px; text-align: center; border: 1px dashed var(--baseline); border-radius: 8px; margin: 0 0 16px; }
+.notice { background: #fff6e0; border: 1px solid #f1d58a; border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; }
+.loading { color: var(--ink-2); margin: 0; }
+
+/* Tables */
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+th { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+tbody tr:hover { background: var(--row-hover); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.person { text-decoration: none; }
+.person:hover { text-decoration: underline; }
+
+/* Competitor block on the Today tab */
+.competitor + .competitor { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--grid); }
+.competitor-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.competitor-head .muted { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+
+/* Results in the WCA Live layout */
+.results th { border-bottom: 1px solid var(--baseline); }
+.results td.round { white-space: nowrap; }
+.results td.round .event-icon { color: var(--ink-2); margin-right: 8px; }
+.results .round-name { color: var(--ink-2); margin-left: 8px; }
+.results .round-name a { color: inherit; text-decoration: none; }
+.results .round-name a:hover { color: var(--link); text-decoration: underline; }
+.results th.rank, .results td.rank { width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.results td.rank.is-advancing { background: var(--advancing); color: var(--ink); }
+.results td.rank.is-questionable { background: var(--advancing-tint); }
+.results td.value { position: relative; }
+.results td.num { min-width: 72px; }
+
+/* Record tags */
+.tag {
+  display: inline-block; margin-left: 4px; padding: 1px 4px; border-radius: 3px;
+  font-size: 0.68rem; font-weight: 700; line-height: 1.25; letter-spacing: 0.02em;
+  vertical-align: 0.45em; color: #fff;
+}
+.tag-WR { background: var(--wr); }
+.tag-CR { background: var(--cr); color: var(--ink); }
+.tag-NR { background: var(--nr); }
+.tag-PR { background: var(--pr); }
+
+/* Rounds still to come */
+.pending-row { display: flex; align-items: baseline; gap: 12px; margin-top: 12px; }
+.pending-label { color: var(--ink-2); font-size: 0.85rem; white-space: nowrap; }
+.pending { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--baseline); border-radius: 6px; padding: 3px 10px;
+  font-size: 0.85rem; color: var(--ink); background: var(--surface);
+}
+.chip .event-icon { color: var(--ink-2); }
+.chip-round, .chip-group { color: var(--ink-2); }
+.chip-time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.chip-round::before, .chip-time::before, .chip-group::before { content: "·"; margin-right: 6px; color: var(--ink-muted); }
+.chip.is-provisional { border-style: dashed; }
+.chip.is-provisional > * { opacity: 0.55; }
+.chip.is-open { border-color: var(--advancing); }
+.chip.is-late { border-style: dashed; }
+.chip.is-late > * { opacity: 0.35; }
+.chip-now {
+  font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--nr); background: var(--advancing-tint); border-radius: 3px; padding: 0 4px;
+}
+
+/* Registrations on the Upcoming tab */
+.registrations th.ev, .registrations td.ev { text-align: center; width: 34px; min-width: 34px; padding-left: 2px; padding-right: 2px; }
+.registrations th.ev .event-icon { color: var(--ink-2); font-size: 1.05rem; }
+.registrations .mark { color: var(--ink); font-size: 1.05rem; }
+.registrations td.muted { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+/* Profile */
+.upcoming .icons { display: flex; flex-wrap: wrap; gap: 6px; color: var(--ink-2); font-size: 1.05rem; }
+/* Same column positions in every competition's registration table */
+.registrations th:first-child, .registrations td:first-child { width: 280px; min-width: 280px; white-space: nowrap; }
+.registrations th:nth-child(2), .registrations td:nth-child(2) { width: 130px; min-width: 130px; }
+.registrations th:last-child, .registrations td:last-child { width: 100%; }

@@ -1,0 +1,76 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Daily registration scan at 12:00 CET (11:00 UTC). GitHub cron is always UTC, so this is
+    # 13:00 during Central European Summer Time; runs can also start some minutes late.
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+    inputs:
+      scan:
+        description: "Scan WCA registrations before deploying"
+        type: boolean
+        default: true
+
+# Only one deployment at a time; a queued run waits instead of cancelling a deploy in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit the refreshed upcoming.json
+    env:
+      SCAN: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scan) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Scan WCA registrations
+        if: env.SCAN == 'true'
+        run: npm run data
+
+      - name: Commit upcoming.json
+        if: env.SCAN == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/upcoming.json
+          if git diff --cached --quiet; then
+            echo "upcoming.json unchanged"
+            exit 0
+          fi
+          git commit -m "Update upcoming registrations"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - run: npm run build
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

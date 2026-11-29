@@ -1,0 +1,22 @@
+{
+  "name": "wca-tools-competitor-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc --noEmit -p scripts && vite build",
+    "preview": "vite preview",
+    "data": "node scripts/build-data.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "5.9",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@cubing/icons": "^3.0.5"
+  }
+}
