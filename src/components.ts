@@ -1,10 +1,17 @@
-/** Shared UI pieces: stat tiles, competition headings, results tables in the WCA Live layout, pending rounds, event icons. */
-import { eventIconClass, eventName } from "./events";
-import { formatDateRange, formatResult, formatTime, plural } from "./format";
-import { h } from "./h";
+/** Shared UI pieces: the stack of competitions, results tables in the WCA Live layout, tables with an event grid. */
+import { byEventOrder, eventIconClass, eventName, shortEventName } from "./events";
+import { formatDateRange, formatResult, formatTime } from "./format";
+import { h, type Child } from "./h";
 import { WCA_SITE } from "./http";
 import type { CompetitionBase, LiveSource, Registrant, ResultRow, TodayCompetition, TodayCompetitor } from "./model";
-import { roundTiming, type PendingRound, type PendingStatus, type RecordTag, type RoundTiming } from "./rounds";
+import { roundTiming, type PendingRound, type PendingStatus, type RecordTag } from "./rounds";
+
+/** What a view shows: the header's title and facts, and the page below the tabs. */
+export interface Page {
+  title: string;
+  facts: Child[];
+  body: Node[];
+}
 
 /** The continental record of Austrian competitors is the European record. */
 const RECORD_LABEL: Record<RecordTag, string> = { WR: "WR", CR: "ER", NR: "NR", PR: "PR" };
@@ -15,116 +22,201 @@ const RECORD_TITLE: Record<RecordTag, string> = {
   PR: "Personal record",
 };
 
-export function stats(tiles: { label: string; value: string | number; note?: string }[]): HTMLElement {
+/** One header fact per record kind that was set, e.g. "1 NR", "5 PRs". */
+export const recordFacts = (counts: Record<RecordTag, number>): string[] =>
+  (["WR", "CR", "NR", "PR"] as const)
+    .filter((tag) => counts[tag])
+    .map((tag) => `${counts[tag]} ${RECORD_LABEL[tag]}${counts[tag] === 1 ? "" : "s"}`);
+
+export const empty = (text: string) => h("p", { class: "muted" }, text);
+export const loading = () => h("p", { class: "muted", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), "Loading…");
+export const errorNotice = (text: string, retry?: () => void) =>
+  h("p", { class: "error", role: "alert" }, text, retry ? h("button", { type: "button", class: "button", onclick: retry }, "Retry") : null);
+
+const externalLink = (href: string, text: string) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+
+type Listed = CompetitionBase & { live?: LiveSource };
+
+/** Date, place and an optional note, then links to the competition's live results and WCA page. */
+export function competitionMeta(comp: Listed, note?: string): HTMLElement {
+  const wcaPage = externalLink(`${WCA_SITE}/competitions/${comp.id}`, "WCA");
+  wcaPage.setAttribute("aria-label", `${comp.name} on the WCA website`);
+  return h(
+    "p",
+    { class: "meta" },
+    [formatDateRange(comp.startDate, comp.endDate), comp.place, note].filter(Boolean).join(" · "),
+    // En spaces: a wider gap that disappears where the line breaks.
+    comp.live ? ["\u2002", externalLink(comp.live.url, comp.live.label)] : null,
+    "\u2002",
+    wcaPage,
+  );
+}
+
+export interface StackItem {
+  comp: Listed;
+  count: number;
+  note?: string;
+  detail: HTMLElement;
+}
+
+/** The id of a competition's section, also used as the anchor in links to it. */
+export const competitionAnchor = (id: string) => `c-${id}`;
+
+/** All competitions one below the other: each with its heading beside its details. `linked` is the one a link led to. */
+export function stack(items: StackItem[], linked: string | undefined, head?: HTMLElement): HTMLElement {
   return h(
     "div",
-    { class: "stats" },
-    tiles.map((t) =>
+    { class: "stack" },
+    head,
+    items.map(({ comp, count, note, detail }) =>
       h(
-        "div",
-        { class: "stat" },
-        h("div", { class: "stat-label" }, t.label),
-        h("div", { class: "stat-value" }, typeof t.value === "number" ? t.value.toLocaleString("en") : t.value),
-        t.note ? h("div", { class: "stat-note" }, t.note) : null,
+        "section",
+        { id: competitionAnchor(comp.id), class: comp.id === linked ? "comp is-linked" : "comp" },
+        h(
+          "div",
+          { class: "comp-head" },
+          h("h2", null, comp.name),
+          competitionMeta(comp, note),
+          h("span", { class: "num" }, count, h("span", { class: "visually-hidden" }, count === 1 ? " Austrian" : " Austrians")),
+        ),
+        detail,
       ),
     ),
   );
 }
 
-export const empty = (text: string) => h("p", { class: "empty" }, text);
-export const notice = (text: string) => h("p", { class: "notice", role: "status" }, text);
-
-export function eventIcon(eventId: string, withTitle = true): HTMLElement {
-  return h("span", {
-    class: `cubing-icon ${eventIconClass(eventId)} event-icon`,
-    title: withTitle ? eventName(eventId) : null,
-    "aria-label": eventName(eventId),
-    role: "img",
-  });
-}
-
-/** A competition's heading: name, dates, place, optional count and note, and links to its live results and WCA page. */
-export function competitionHead(
-  comp: CompetitionBase & { live?: LiveSource },
-  count?: number,
-  extra?: string,
-) {
-  return h(
-    "div",
-    { class: "section-head" },
-    h(
-      "div",
-      null,
-      h("h2", null, comp.name),
-      h(
-        "div",
-        { class: "meta" },
-        [formatDateRange(comp.startDate, comp.endDate), comp.place, count != null ? plural(count, "Austrian") : null, extra]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-    ),
-    h(
-      "div",
-      { class: "links" },
-      comp.live ? h("a", { href: comp.live.url, target: "_blank", rel: "noopener" }, `${comp.live.label} ↗`) : null,
-      h("a", { href: `${WCA_SITE}/competitions/${comp.id}`, target: "_blank", rel: "noopener" }, "WCA ↗"),
-    ),
-  );
-}
-
-export function personLink(key: string, name: string): HTMLElement {
+function personLink(key: string, name: string): HTMLElement {
   return h("a", { href: `#/person/${encodeURIComponent(key)}`, class: "person" }, name);
 }
 
-export function recordTag(tag: RecordTag | null): HTMLElement | null {
+function eventIcon(eventId: string): HTMLElement {
+  return h("span", { class: `cubing-icon ${eventIconClass(eventId)}`, role: "img", "aria-label": eventName(eventId), title: eventName(eventId) });
+}
+
+export const eventIcons = (eventIds: string[]): HTMLElement =>
+  h("p", { class: "section-events" }, [...eventIds].sort(byEventOrder).map(eventIcon));
+
+interface GridRow {
+  cells: HTMLElement[];
+  eventIds: string[];
+}
+
+/**
+ * Rows ending in a grid of events: one column per event, with its icon where the row is registered for it. When the
+ * events `held` are known, the ones a row is not registered for get a dot. Narrow tables show the grid below the row's
+ * other cells, so its elements carry explicit roles like the results table's.
+ */
+function eventGrid(className: string, columns: string[], labels: string[], rows: GridRow[], held?: string[]): HTMLElement {
+  const events = [...new Set(columns)].sort(byEventOrder);
+  const eventCell = (row: GridRow, e: string) => {
+    if (row.eventIds.includes(e)) return cell("ev", eventIcon(e));
+    return cell(!held ? "ev" : held.includes(e) ? "ev is-held" : "ev is-absent");
+  };
+  const table = h(
+    "table",
+    { class: `rows ${className}`, role: "table", style: `--events: ${events.length}; --held: ${held?.length ?? events.length}` },
+    h(
+      "thead",
+      { role: "rowgroup" },
+      h(
+        "tr",
+        { role: "row" },
+        labels.map((label) => h("th", { scope: "col", role: "columnheader" }, h("span", { class: "visually-hidden" }, label))),
+        events.map((e) => h("th", { class: "ev", scope: "col", role: "columnheader" }, eventIcon(e))),
+      ),
+    ),
+    h(
+      "tbody",
+      { role: "rowgroup" },
+      rows.map((row) => h("tr", { role: "row" }, row.cells, events.map((e) => eventCell(row, e)))),
+    ),
+  );
+  return h("div", { class: "table-box" }, table);
+}
+
+/** One row of event icons for a whole stack whose people tables share the same `columns`. */
+export function eventHead(columns: string[]): HTMLElement {
+  const events = [...new Set(columns)].sort(byEventOrder);
+  return h(
+    "div",
+    { class: "stack-head", "aria-hidden": "true" },
+    h("div", { class: "table-box" }, h("div", { class: "event-head", style: `--events: ${events.length}` }, events.map(eventIcon))),
+  );
+}
+
+/** Registered people with their WCA ID and events. In a stack, `shared` has the stack's columns and the events held. */
+export function peopleTable(people: Registrant[], shared?: { columns: string[]; held: string[] }): HTMLElement {
+  return eventGrid(
+    shared ? "people is-shared" : "people",
+    shared?.columns ?? people.flatMap((p) => p.eventIds),
+    ["Name", "WCA ID"],
+    people.map((p) => ({
+      cells: [cell("name", personLink(p.key, p.name)), cell("wca-id", p.wcaId ?? "Newcomer")],
+      eventIds: p.eventIds,
+    })),
+    shared?.held,
+  );
+}
+
+/** One person's competitions with their registered events; each links to its place on the Upcoming tab. */
+export function competitionTable(rows: { comp: CompetitionBase; eventIds: string[] }[]): HTMLElement {
+  return eventGrid(
+    "comps",
+    rows.flatMap((row) => row.eventIds),
+    ["Competition", "Date", "Place"],
+    rows.map(({ comp, eventIds }) => ({
+      cells: [
+        cell("name", h("a", { href: `#/upcoming#${competitionAnchor(comp.id)}`, class: "person" }, comp.name)),
+        cell("dates", formatDateRange(comp.startDate, comp.endDate)),
+        cell("place", comp.place),
+      ],
+      eventIds,
+    })),
+  );
+}
+
+function recordTag(tag: RecordTag | null): HTMLElement | null {
   if (!tag) return null;
   return h("span", { class: `tag tag-${tag}`, title: RECORD_TITLE[tag] }, RECORD_LABEL[tag]);
 }
 
-function resultValue(value: number, eventId: string, kind: "single" | "average", tag: RecordTag | null, strong: boolean) {
-  const text = formatResult(value, eventId, kind);
-  return h("td", { class: "num value" }, strong ? h("strong", null, text) : text, recordTag(tag));
+/** The table's elements carry explicit roles because narrow screens lay the rows out as flex boxes. */
+const cell = (className: string, ...children: Child[]) => h("td", { class: className, role: "cell" }, ...children);
+
+function roundCell(eventId: string, round: Child): HTMLElement {
+  return cell("round", h("span", { class: "event", title: eventName(eventId) }, shortEventName(eventId)), " ", round ? h("small", null, round) : null);
 }
 
-/** One competitor's results, one row per round, laid out like a WCA Live round table. */
-export function resultsTable(rows: ResultRow[], roundUrl?: (roundId: string) => string): HTMLElement {
-  const attempts = Math.max(...rows.map((r) => r.numberOfAttempts), 1);
-  const head = h(
+function valueCell(value: number, eventId: string, kind: "single" | "average", tag: RecordTag | null, strong: boolean) {
+  const text = formatResult(value, eventId, kind);
+  return cell("value", recordTag(tag), strong ? h("strong", null, text) : text);
+}
+
+function rankCell({ ranking, advancing, advancingQuestionable }: ResultRow["result"]): HTMLElement {
+  const [className, title] = !advancing
+    ? ["rank", null]
+    : advancingQuestionable
+      ? ["rank is-questionable", "May advance"]
+      : ["rank is-advancing", "Advancing"];
+  return h("td", { class: className, role: "cell", title }, ranking ?? "", title ? h("span", { class: "visually-hidden" }, ` ${title}`) : null);
+}
+
+function resultRow(row: ResultRow, attempts: number, live: LiveSource | undefined): HTMLElement {
+  const r = row.result;
+  return h(
     "tr",
-    null,
-    h("th", null, "Round"),
-    h("th", { class: "rank" }, "#"),
-    Array.from({ length: attempts }, (_, i) => h("th", { class: "num" }, String(i + 1))),
-    h("th", { class: "num" }, "Average"),
-    h("th", { class: "num" }, "Best"),
+    { class: "result", role: "row" },
+    roundCell(row.eventId, live ? externalLink(live.roundUrl(row.roundId), row.roundName) : row.roundName),
+    rankCell(r),
+    Array.from({ length: attempts }, (_, i) => {
+      const attempt = i < row.numberOfAttempts ? r.attempts[i] : undefined;
+      return cell("attempt", attempt ? formatResult(attempt.result, row.eventId) : null);
+    }),
+    row.numberOfAttempts >= 3
+      ? valueCell(r.average, row.eventId, "average", r.averageRecordTag, row.sortBy === "average")
+      : cell("value"),
+    valueCell(r.best, row.eventId, "single", r.singleRecordTag, row.sortBy === "best"),
   );
-  const body = rows.map((row) => {
-    const r = row.result;
-    const roundLabel = roundUrl
-      ? h("a", { href: roundUrl(row.roundId), target: "_blank", rel: "noopener" }, row.roundName)
-      : row.roundName;
-    const rankClass = r.advancing ? (r.advancingQuestionable ? "rank is-questionable" : "rank is-advancing") : "rank";
-    return h(
-      "tr",
-      null,
-      h("td", { class: "round" }, eventIcon(row.eventId, false), h("span", null, eventName(row.eventId)), h("span", { class: "round-name" }, roundLabel)),
-      h(
-        "td",
-        { class: rankClass, title: r.advancing ? (r.advancingQuestionable ? "May advance" : "Advancing") : null },
-        r.ranking ?? "",
-      ),
-      Array.from({ length: attempts }, (_, i) => {
-        const attempt = r.attempts[i];
-        return h("td", { class: "num" }, i < row.numberOfAttempts && attempt ? formatResult(attempt.result, row.eventId) : "");
-      }),
-      row.numberOfAttempts >= 3
-        ? resultValue(r.average, row.eventId, "average", r.averageRecordTag, row.sortBy === "average")
-        : h("td", { class: "num" }),
-      resultValue(r.best, row.eventId, "single", r.singleRecordTag, row.sortBy === "best"),
-    );
-  });
-  return h("div", { class: "table-scroll" }, h("table", { class: "results" }, h("thead", null, head), h("tbody", null, body)));
 }
 
 const STATUS_TITLE: Record<PendingStatus, string> = {
@@ -133,97 +225,80 @@ const STATUS_TITLE: Record<PendingStatus, string> = {
   provisional: "In an advancing spot; the previous round is still running",
 };
 
-const TIMING_CLASS: Record<RoundTiming, string> = { now: " is-open", late: " is-late", ahead: "" };
-
-/** Rounds a competitor still has to compete in, as a row of chips. */
-export function pendingList(pending: PendingRound[], timezone: string | undefined, multiDay: boolean, now = Date.now()): HTMLElement {
+/** A round the competitor still has to compete in: when, in which group, and whether it is open now. */
+function pendingRow(p: PendingRound, colspan: number, timezone: string | undefined, multiDay: boolean, now: number): HTMLElement {
+  const timing = roundTiming(p, now);
+  const time = p.startTime ? formatTime(p.startTime, timezone, multiDay) : null;
+  const title = timing === "late" ? `Scheduled ${time}, no result yet` : STATUS_TITLE[p.status];
+  const details = [
+    timing === "now" ? h("span", { class: "now" }, "Now") : null,
+    time ? h("span", { class: "start" }, time) : null,
+    p.group ? h("span", null, `Group ${p.group}`) : null,
+    p.status === "provisional" ? h("span", { class: "muted" }, "provisional") : null,
+  ].filter((d) => d != null);
   return h(
-    "ul",
-    { class: "pending" },
-    pending.map((p) => {
-      const timing = roundTiming(p, now);
-      const time = p.startTime ? formatTime(p.startTime, timezone, multiDay) : null;
-      const title = [
-        STATUS_TITLE[p.status],
-        timing === "now" ? "round open now" : "",
-        timing === "late" ? `scheduled ${time}, no result yet` : "",
-      ];
-      return h(
-        "li",
-        { class: `chip is-${p.status}${TIMING_CLASS[timing]}`, title: title.filter(Boolean).join("; ") },
-        eventIcon(p.eventId, false),
-        h("span", { class: "chip-event" }, eventName(p.eventId)),
-        p.roundName ? h("span", { class: "chip-round" }, p.roundName) : null,
-        timing === "now" ? h("span", { class: "chip-now" }, "now") : null,
-        time ? h("span", { class: "chip-time" }, time) : null,
-        p.group ? h("span", { class: "chip-group" }, `Group ${p.group}`) : null,
-      );
-    }),
-  );
-}
-
-/** A competitor's block inside a competition: name, results table, rounds still to come. */
-export function competitorBlock(comp: TodayCompetition, person: TodayCompetitor, showName = true): HTMLElement {
-  const multiDay = comp.startDate !== comp.endDate;
-  return h(
-    "div",
-    { class: "competitor" },
-    showName
-      ? h(
-          "div",
-          { class: "competitor-head" },
-          h("h3", null, personLink(person.key, person.name)),
-          h("span", { class: "muted" }, person.wcaId ?? "Newcomer"),
-        )
-      : null,
-    person.results.length ? resultsTable(person.results, comp.live?.roundUrl) : null,
-    person.pending.length
-      ? h("div", { class: "pending-row" }, h("span", { class: "pending-label" }, comp.live ? "Still to compete" : "Registered"), pendingList(person.pending, comp.timezone, multiDay))
-      : null,
-    !person.results.length && !person.pending.length ? empty("No results or rounds yet.") : null,
-  );
-}
-
-/** Event columns with a mark per registered event, as on the WCA registration list. */
-export function registrationTable(
-  eventIds: string[],
-  rows: Registrant[],
-): HTMLElement {
-  return h(
-    "div",
-    { class: "table-scroll" },
+    "tr",
+    { role: "row" },
+    roundCell(p.eventId, p.roundName),
     h(
-      "table",
-      { class: "registrations" },
-      h(
-        "thead",
-        null,
-        h(
-          "tr",
-          null,
-          h("th", null, "Name"),
-          h("th", null, "WCA ID"),
-          eventIds.map((e) => h("th", { class: "ev" }, eventIcon(e))),
-          h("th", { class: "num" }, "Events"),
-        ),
-      ),
-      h(
-        "tbody",
-        null,
-        rows.map((r) => {
-          const set = new Set(r.eventIds);
-          return h(
-            "tr",
-            null,
-            h("td", null, personLink(r.key, r.name)),
-            h("td", { class: "muted" }, r.wcaId ?? "Newcomer"),
-            eventIds.map((e) =>
-              h("td", { class: "ev" }, set.has(e) ? h("span", { class: "mark", title: eventName(e) }, eventIcon(e, false)) : null),
-            ),
-            h("td", { class: "num" }, r.eventIds.length),
-          );
-        }),
-      ),
+      "td",
+      { class: `next is-${timing}`, role: "cell", colspan, title },
+      details.length ? details : h("span", { class: "muted" }, "to come"),
     ),
   );
+}
+
+/**
+ * Results of a competition's competitors, laid out like a WCA Live round table: one row per round, then the rounds
+ * still to come. `showNames` puts each competitor's name above their rows.
+ */
+export function resultsTable(comp: TodayCompetition, people: TodayCompetitor[], showNames = true): HTMLElement {
+  const multiDay = comp.startDate !== comp.endDate;
+  const now = Date.now();
+  const results = people.flatMap((p) => p.results);
+  const attempts = Math.max(0, ...results.map((r) => r.numberOfAttempts));
+  // Round, rank, attempts, average and best; only the round and its time while there are no results.
+  const columns = results.length ? attempts + 4 : 2;
+
+  const column = (className: string, label: Child) => h("th", { class: className, scope: "col", role: "columnheader" }, label);
+  const head = h(
+    "thead",
+    { role: "rowgroup" },
+    h(
+      "tr",
+      { role: "row" },
+      column("round", "Round"),
+      column("rank", "#"),
+      Array.from({ length: attempts }, (_, i) => column("attempt", i + 1)),
+      column("value", "Average"),
+      column("value", "Best"),
+    ),
+  );
+  const group = (p: TodayCompetitor) =>
+    h(
+      "tbody",
+      { role: "rowgroup" },
+      h(
+        "tr",
+        { role: "row", hidden: !showNames },
+        h(
+          "th",
+          { class: "competitor", colspan: columns, scope: "rowgroup", role: "rowheader" },
+          h("h3", null, personLink(p.key, p.name)),
+          h("span", { class: "muted" }, p.wcaId ?? "Newcomer"),
+        ),
+      ),
+      p.results.map((row) => resultRow(row, attempts, comp.live)),
+      p.pending.map((round) => pendingRow(round, columns - 1, comp.timezone, multiDay, now)),
+      !p.results.length && !p.pending.length
+        ? h("tr", { role: "row" }, h("td", { class: "none", role: "cell", colspan: columns }, "No results or rounds yet."))
+        : null,
+    );
+  return h("div", { class: "table-box" }, h("table", { class: "results", role: "table" }, results.length ? head : null, people.map(group)));
+}
+
+/** A competition's competitors today: their results, or their registered events when it has no live results. */
+export function todayDetail(comp: TodayCompetition): HTMLElement {
+  if (comp.live) return resultsTable(comp, comp.competitors);
+  return peopleTable(comp.competitors.map((p) => ({ ...p, eventIds: p.pending.map((round) => round.eventId) })));
 }

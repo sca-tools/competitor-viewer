@@ -2,19 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a1ab8" />
     <title>Austrian Cubers</title>
+    <meta name="description" content="Austrian cubers at WCA competitions: live results today and upcoming registrations." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231a1ab8' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23ff7468' d='M2 9h6v5H2z'/%3E%3Cpath fill='%2329d9e8' d='M8 9h6v5H8z'/%3E%3Cpath fill='%23fff' d='M2 3h12v3H2z'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <header class="top">
-      <div class="top-row">
-        <div><a class="brand" href="#/today">Austrian Cubers</a> <span class="brand-sub">at WCA competitions</span></div>
-        <div class="status" id="status"></div>
+    <header class="bar">
+      <div class="who">
+        <h1 id="title">Austrian Cubers</h1>
+        <p id="facts" class="facts"></p>
       </div>
-      <nav class="jump tabs" id="tabs" aria-label="Views"></nav>
+      <a id="home" class="home" href="#/today" hidden>Austrian Cubers</a>
     </header>
-    <div class="page"><main id="main"></main></div>
+    <nav class="tabs" id="tabs" aria-label="Views"></nav>
+    <main id="main" class="panel"></main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
